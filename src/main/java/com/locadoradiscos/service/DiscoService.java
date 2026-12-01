@@ -3,6 +3,7 @@ package com.locadoradiscos.service;
 import com.locadoradiscos.dto.DiscoRequest;
 import com.locadoradiscos.dto.DiscoResponse;
 import com.locadoradiscos.entity.Disco;
+import com.locadoradiscos.entity.StatusLocacao;
 import com.locadoradiscos.exception.RecursoNaoEncontradoException;
 import com.locadoradiscos.exception.RegraNegocioException;
 import com.locadoradiscos.repository.DiscoRepository;
@@ -12,9 +13,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 
 @Service
 public class DiscoService {
+
+    private static final List<StatusLocacao> STATUS_ATIVOS =
+            List.of(StatusLocacao.EM_ANDAMENTO, StatusLocacao.ATRASADO);
 
     private final DiscoRepository discoRepository;
     private final LocacaoRepository locacaoRepository;
@@ -29,23 +34,24 @@ public class DiscoService {
         Disco disco = new Disco();
         preencher(disco, request);
         disco.setCodigoCatalogo(proximoCodigo());
-        return DiscoResponse.from(discoRepository.save(disco));
+        return DiscoResponse.from(discoRepository.save(disco), true);
     }
 
     @Transactional(readOnly = true)
     public List<DiscoResponse> listar() {
-        return discoRepository.findAll().stream().map(DiscoResponse::from).toList();
+        return respostas(discoRepository.findAll());
     }
 
     @Transactional(readOnly = true)
     public DiscoResponse buscarPorId(Long id) {
-        return DiscoResponse.from(buscarEntidade(id));
+        Disco disco = buscarEntidade(id);
+        boolean disponivel = !locacaoRepository.existsByDiscoIdAndStatusIn(disco.getId(), STATUS_ATIVOS);
+        return DiscoResponse.from(disco, disponivel);
     }
 
     @Transactional(readOnly = true)
     public List<DiscoResponse> buscarPorTitulo(String titulo) {
-        return discoRepository.findByTituloContainingIgnoreCase(titulo).stream()
-                .map(DiscoResponse::from).toList();
+        return respostas(discoRepository.findByTituloContainingIgnoreCase(titulo));
     }
 
     @Transactional
@@ -57,7 +63,9 @@ public class DiscoService {
             throw new RegraNegocioException("Já existe outro disco com o código de catálogo " + request.codigoCatalogo());
         }
         preencher(disco, request);
-        return DiscoResponse.from(discoRepository.save(disco));
+        disco = discoRepository.save(disco);
+        boolean disponivel = !locacaoRepository.existsByDiscoIdAndStatusIn(disco.getId(), STATUS_ATIVOS);
+        return DiscoResponse.from(disco, disponivel);
     }
 
     @Transactional
@@ -94,4 +102,12 @@ public class DiscoService {
                 .orElse(0);
         return String.format("LD-%03d", maiorNumero + 1);
     }
+
+    private List<DiscoResponse> respostas(List<Disco> discos) {
+        Set<Long> locados = locacaoRepository.findDiscoIdsWithStatusIn(STATUS_ATIVOS);
+        return discos.stream()
+                .map(disco -> DiscoResponse.from(disco, !locados.contains(disco.getId())))
+                .toList();
+    }
+
 }

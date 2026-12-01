@@ -1,114 +1,120 @@
-# 🎵 Locadora de Discos — API REST
+# Groove — Locadora de Discos
 
-API RESTful em **Spring Boot 3 / Java 25** para gerenciar uma locadora de discos: catálogo, clientes e locações.
+Aplicação web e API REST para administrar um catálogo de discos, clientes e locações. Construída com Java 25, Spring Boot 3, Spring Security, Spring Data JPA e H2.
 
-## Integrantes
-- Nome do integrante 1
-- Nome do integrante 2
-- Nome do integrante 3
+## Funcionalidades
 
-## Tema escolhido
-Uma locadora que empresta discos (vinil/CD) a clientes cadastrados por um prazo fixo. O sistema controla o catálogo,
-quem pode alugar, quais discos estão disponíveis e cobra multa por atraso.
+- Painel administrativo com indicadores de catálogo, clientes e locações.
+- Cadastro, edição, busca e exclusão de discos e clientes.
+- Filtros de catálogo por gênero e disponibilidade; busca por título, artista ou código.
+- Biblioteca de discos com filtros, detalhes do álbum e reserva pelo cliente autenticado.
+- Filtros de locações por cliente/disco e status, com histórico de prazos, devoluções e valores.
+- Senhas de clientes armazenadas com BCrypt e autorização por perfil na API.
+- Capas e faixas consultadas no MusicBrainz e Cover Art Archive; capas também podem ser servidas localmente.
 
-| Papel | Entidade | Campos principais |
-|---|---|---|
-| Entidade Base 1 | `Disco` | titulo, artista, genero, anoLancamento, **codigoCatalogo (único e automático)**, valorDiaria |
-| Entidade Base 2 | `Cliente` | nome, **email (único)**, dataCadastro (automática), bloqueadoAte |
-| Entidade Central | `Locacao` | disco, cliente, dataLocacao, dataDevolucaoPrevista, dataDevolucaoEfetiva, valorLocacao, valorMulta, status (`EM_ANDAMENTO`, `ATRASADO`, `DEVOLVIDO`) |
+## Requisitos
 
-Relacionamentos: `Disco 1 ↔ N Locacao` e `Cliente 1 ↔ N Locacao` (`@ManyToOne` em `Locacao`, `@OneToMany(mappedBy)` nas bases).
+- JDK 25 ou superior
+- Maven 3.9 ou superior
 
-## Regras de negócio (todas na camada `@Service` — `LocacaoService`)
+## Configuração e execução
 
-**RN1 – Disponibilidade.** Um disco só pode ser locado se não houver locação `EM_ANDAMENTO` ou `ATRASADO` para ele.
+Configure uma senha administrativa forte, com pelo menos 12 caracteres, antes de iniciar. Sem essa configuração, o servidor inicia sem uma conta administrativa disponível.
 
-**RN2 – Limite.** Cada cliente pode ter no máximo **3 locações ativas** (`EM_ANDAMENTO` ou `ATRASADO`).
-
-**RN3 – Cálculos automáticos.** O JSON da locação traz só `discoId` e `clienteId`. O backend define:
-`dataLocacao = hoje`, `dataDevolucaoPrevista = hoje + 5 dias` e `valorLocacao = valorDiaria × 5` (o valor é gravado na locação,
-então mudar o preço do disco depois não altera locações antigas).
-
-**RN4 – Penalidades.** Ao devolver após a data prevista:
-- multa = **50% da diária × dias de atraso** (`valorMulta`);
-- se o atraso for **maior que 5 dias**, o cliente fica **bloqueado por 30 dias** (`bloqueadoAte`) e não consegue novas locações nesse período.
-
-> Locações em andamento cujo prazo venceu passam automaticamente para `ATRASADO` (verificado a cada registro/consulta de locações).
-> Ao devolver, o status final é sempre `DEVOLVIDO`; a multa fica registrada em `valorMulta`.
-
-Outras regras: e-mail do cliente e código de catálogo do disco são únicos; não é possível excluir disco ou cliente que
-possua locações vinculadas.
-
-## Como executar
-Pré-requisitos: **JDK 25+** e **Maven 3.9+**.
+Linux/macOS:
 
 ```bash
+export GROOVE_ADMIN_USERNAME=admin
+export GROOVE_ADMIN_PASSWORD='use-uma-senha-forte-com-pelo-menos-12-caracteres'
 mvn spring-boot:run
 ```
 
-- API: http://localhost:8080
-- Console H2: http://localhost:8080/h2-console — JDBC URL `jdbc:h2:mem:locadoradb`, usuário `sa`, senha vazia
-- Por padrão o sistema sobe com dados de exemplo (`app.seed.enabled=true` em `application.properties`).
+PowerShell:
 
-### Cenário de demonstração
-Com a carga inicial, a **locação 1** (Ana, "Clube da Esquina") está 7 dias atrasada:
-1. `GET /locacoes` → a locação 1 aparece como `ATRASADO`.
-2. `PATCH /locacoes/1/devolucao` → multa de `8.00 × 0.5 × 7 = 28.00` e Ana bloqueada por 30 dias.
-3. `POST /locacoes` com `clienteId: 1` → **409** (cliente bloqueado).
-4. `POST /locacoes` com `discoId: 2` → **409** (disco já locado, RN1).
+```powershell
+$env:GROOVE_ADMIN_USERNAME = "admin"
+$env:GROOVE_ADMIN_PASSWORD = "use-uma-senha-forte-com-pelo-menos-12-caracteres"
+mvn spring-boot:run
+```
 
-O arquivo `requests.http` tem todas as requisições prontas (IntelliJ HTTP Client / VS Code REST Client).
+A aplicação fica em http://localhost:8080. O H2 em memória e os dados de exemplo são configurados em `src/main/resources/application.properties`; o banco é recriado ao reiniciar.
 
-## Endpoints
+### Primeiros passos
 
-| Verbo | Rota | Ação | Sucesso |
+1. Entre na interface usando o usuário e a senha administrativos definidos no ambiente.
+2. Em **Clientes**, crie uma conta e defina uma senha com pelo menos 12 caracteres. Clientes de exemplo não têm senha; edite um cliente para habilitar o acesso.
+3. O cliente entra com o e-mail e a senha cadastrados, consulta a biblioteca e registra locações para a própria conta.
+4. A administração pode cadastrar discos, gerenciar clientes, consultar todas as locações e registrar devoluções.
+
+O login cria uma sessão protegida por CSRF. As rotas de gestão exigem perfil administrativo; clientes só podem consultar o próprio histórico e criar locações em seu nome. Configure HTTPS antes de disponibilizar o sistema fora de um ambiente local.
+
+## Regras de locação
+
+- Um disco não pode ter mais de uma locação ativa.
+- Cada cliente pode manter até três locações ativas e não pode alugar enquanto estiver bloqueado.
+- O prazo é de cinco dias; o valor inicial é a diária multiplicada por cinco.
+- Atrasos são atualizados para `ATRASADO` nas consultas e operações de locação.
+- A multa é 50% da diária por dia de atraso. Mais de cinco dias de atraso bloqueiam o cliente por 30 dias.
+- O preço da locação fica registrado, sem ser alterado quando a diária do disco muda.
+- Não é possível excluir discos ou clientes com histórico de locações.
+
+Os dados de demonstração incluem a locação 1, de Ana Souza, com prazo vencido há sete dias. Ao devolvê-la, a multa é calculada e a cliente fica bloqueada por 30 dias.
+
+## API e permissões
+
+| Método | Rota | Acesso | Descrição |
 |---|---|---|---|
-| POST | `/discos` | Cadastrar disco (código de catálogo gerado automaticamente) | 201 |
-| GET | `/discos` | Listar discos | 200 |
-| GET | `/discos/{id}` | Buscar por id | 200 |
-| GET | `/discos/busca?titulo={texto}` | Buscar por título (query method) | 200 |
-| PUT | `/discos/{id}` | Atualizar disco | 200 |
-| DELETE | `/discos/{id}` | Excluir disco | 204 |
-| GET | `/discos/{id}/locacoes` | Locações de um disco | 200 |
-| POST | `/clientes` | Cadastrar cliente | 201 |
-| GET | `/clientes` | Listar clientes | 200 |
-| GET | `/clientes/{id}` | Buscar por id | 200 |
-| PUT | `/clientes/{id}` | Atualizar cliente | 200 |
-| DELETE | `/clientes/{id}` | Excluir cliente | 204 |
-| GET | `/clientes/{id}/locacoes` | Locações de um cliente | 200 |
-| POST | `/locacoes` | Registrar locação (`{"discoId":1,"clienteId":1}`) | 201 |
-| GET | `/locacoes` | Listar locações | 200 |
-| GET | `/locacoes/{id}` | Buscar locação por id | 200 |
-| PATCH | `/locacoes/{id}/devolucao` | Registrar devolução | 200 |
+| GET | `/auth/csrf` | Público | Obtém token CSRF para o login |
+| POST | `/auth/login` | Público + CSRF | Autentica e inicia uma sessão |
+| GET | `/auth/me` | Autenticado | Consulta a conta atual |
+| POST | `/auth/logout` | Autenticado + CSRF | Encerra a sessão |
+| GET | `/discos`, `/discos/{id}`, `/discos/busca?titulo={texto}` | Público | Consulta o catálogo |
+| POST/PUT/DELETE | `/discos`, `/discos/{id}` | Administrador | Gerencia discos |
+| GET/POST/PUT/DELETE | `/clientes`, `/clientes/{id}` | Administrador | Gerencia clientes e suas contas |
+| GET | `/clientes/{id}/locacoes`, `/discos/{id}/locacoes` | Administrador | Consulta histórico por cliente ou disco |
+| GET | `/locacoes`, `/locacoes/{id}` | Autenticado | Administrador vê todas; cliente vê apenas as próprias |
+| POST | `/locacoes` | Autenticado | Administrador cria para um cliente; cliente cria para si |
+| PATCH | `/locacoes/{id}/devolucao` | Administrador | Registra devolução |
 
-### Códigos de erro
-| Status | Quando |
-|---|---|
-| 400 | Validação dos DTOs (`@NotBlank`, `@Email`...), JSON malformado, parâmetro inválido |
-| 404 | Recurso inexistente |
-| 409 | Regra de negócio violada, valor duplicado, exclusão de registro em uso |
+O corpo para criar uma conta de cliente é `{"nome":"Ana Souza","email":"ana@example.com","senha":"uma-senha-com-12-caracteres"}`. A senha é opcional ao criar clientes sem acesso; ao atualizar, omiti-la mantém a senha atual.
 
-Exemplo de erro de validação (`POST /clientes` com e-mail inválido):
-```json
-{
-  "timestamp": "2026-11-04T10:15:30.123",
-  "status": 400,
-  "erro": "Bad Request",
-  "mensagem": "Dados de entrada inválidos",
-  "caminho": "/clientes",
-  "campos": { "email": "E-mail em formato inválido" }
-}
+Para usar a API via `curl`, obtenha o token CSRF, envie as credenciais e mantenha o cookie de sessão:
+
+```bash
+curl -c cookies.txt -b cookies.txt http://localhost:8080/auth/csrf
+# Copie o valor "token" da resposta abaixo para CSRF_TOKEN.
+export CSRF_TOKEN='token-retornado-pela-api'
+curl -c cookies.txt -b cookies.txt \
+  -H 'Content-Type: application/json' \
+  -H "X-XSRF-TOKEN: $CSRF_TOKEN" \
+  -d "{\"usuario\":\"$GROOVE_ADMIN_USERNAME\",\"senha\":\"$GROOVE_ADMIN_PASSWORD\"}" \
+  http://localhost:8080/auth/login
+# Após autenticar, obtenha o novo token CSRF para operações que alteram dados.
+curl -c cookies.txt -b cookies.txt http://localhost:8080/auth/csrf
+export CSRF_TOKEN='novo-token-retornado-pela-api'
+curl -c cookies.txt -b cookies.txt \
+  -H "X-XSRF-TOKEN: $CSRF_TOKEN" \
+  http://localhost:8080/clientes
+```
+
+As respostas de validação usam HTTP 400; recursos inexistentes retornam 404, regras de negócio violadas retornam 409 e acessos sem permissão retornam 401 ou 403. O arquivo `requests.http` contém exemplos de requisições; para operações protegidas, mantenha o cookie de sessão e envie o token CSRF obtido em `/auth/csrf`.
+
+## Testes
+
+```bash
+mvn test
 ```
 
 ## Estrutura
+
+```text
+src/main/java/com/locadoradiscos/
+├── config/       # Segurança, capas e carga de demonstração
+├── controller/   # Endpoints REST e autenticação
+├── dto/          # Contratos de entrada e saída
+├── entity/       # Disco, Cliente e Locacao
+├── exception/    # Erros HTTP da API
+├── repository/   # Repositórios Spring Data JPA
+└── service/      # Regras de negócio
+src/main/resources/static/  # Interface web
 ```
-com.locadoradiscos
-├── controller   (DiscoController, ClienteController, LocacaoController)
-├── service      (DiscoService, ClienteService, LocacaoService ← regras RN1–RN4)
-├── repository   (Spring Data JPA + query methods)
-├── entity       (Disco, Cliente, Locacao, StatusLocacao)
-├── dto          (records de entrada/saída + ErroResponse)
-├── exception    (exceções + GlobalExceptionHandler @RestControllerAdvice)
-└── config       (DataLoader — carga inicial opcional)
-```
-# locadora

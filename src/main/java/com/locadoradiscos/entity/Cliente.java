@@ -20,6 +20,9 @@ public class Cliente {
     @Column(nullable = false, unique = true)
     private String email;
 
+    @Column(name = "senha_hash")
+    private String senhaHash;
+
     @Column(name = "data_cadastro", nullable = false, updatable = false)
     private LocalDate dataCadastro;
 
@@ -43,6 +46,9 @@ public class Cliente {
 
     public String getEmail() { return email; }
     public void setEmail(String email) { this.email = email; }
+
+    public String getSenhaHash() { return senhaHash; }
+    public void setSenhaHash(String senhaHash) { this.senhaHash = senhaHash; }
 
     public LocalDate getDataCadastro() { return dataCadastro; }
     public void setDataCadastro(LocalDate dataCadastro) { this.dataCadastro = dataCadastro; }

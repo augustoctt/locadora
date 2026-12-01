@@ -7,30 +7,37 @@ import com.locadoradiscos.exception.RecursoNaoEncontradoException;
 import com.locadoradiscos.exception.RegraNegocioException;
 import com.locadoradiscos.repository.ClienteRepository;
 import com.locadoradiscos.repository.LocacaoRepository;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Locale;
 
 @Service
 public class ClienteService {
 
     private final ClienteRepository clienteRepository;
     private final LocacaoRepository locacaoRepository;
+    private final PasswordEncoder passwordEncoder;
 
-    public ClienteService(ClienteRepository clienteRepository, LocacaoRepository locacaoRepository) {
+    public ClienteService(ClienteRepository clienteRepository, LocacaoRepository locacaoRepository,
+                          PasswordEncoder passwordEncoder) {
         this.clienteRepository = clienteRepository;
         this.locacaoRepository = locacaoRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @Transactional
     public ClienteResponse criar(ClienteRequest request) {
-        if (clienteRepository.existsByEmail(request.email())) {
-            throw new RegraNegocioException("Já existe um cliente com o e-mail " + request.email());
+        String email = normalizarEmail(request.email());
+        if (clienteRepository.existsByEmail(email)) {
+            throw new RegraNegocioException("Já existe um cliente com o e-mail " + email);
         }
         Cliente cliente = new Cliente();
         cliente.setNome(request.nome());
-        cliente.setEmail(request.email());
+        cliente.setEmail(email);
+        atualizarSenha(cliente, request.senha());
         return ClienteResponse.from(clienteRepository.save(cliente)); // dataCadastro gerada via @PrePersist
     }
 
@@ -47,11 +54,13 @@ public class ClienteService {
     @Transactional
     public ClienteResponse atualizar(Long id, ClienteRequest request) {
         Cliente cliente = buscarEntidade(id);
-        if (clienteRepository.existsByEmailAndIdNot(request.email(), id)) {
-            throw new RegraNegocioException("Já existe outro cliente com o e-mail " + request.email());
+        String email = normalizarEmail(request.email());
+        if (clienteRepository.existsByEmailAndIdNot(email, id)) {
+            throw new RegraNegocioException("Já existe outro cliente com o e-mail " + email);
         }
         cliente.setNome(request.nome());
-        cliente.setEmail(request.email());
+        cliente.setEmail(email);
+        atualizarSenha(cliente, request.senha());
         return ClienteResponse.from(clienteRepository.save(cliente));
     }
 
@@ -67,5 +76,15 @@ public class ClienteService {
     private Cliente buscarEntidade(Long id) {
         return clienteRepository.findById(id)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Cliente", id));
+    }
+
+    private void atualizarSenha(Cliente cliente, String senha) {
+        if (senha != null && !senha.isBlank()) {
+            cliente.setSenhaHash(passwordEncoder.encode(senha));
+        }
+    }
+
+    private String normalizarEmail(String email) {
+        return email.trim().toLowerCase(Locale.ROOT);
     }
 }

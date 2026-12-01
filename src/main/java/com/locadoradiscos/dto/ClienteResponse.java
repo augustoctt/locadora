@@ -8,10 +8,11 @@ public record ClienteResponse(
         String nome,
         String email,
         LocalDate dataCadastro,
-        LocalDate bloqueadoAte
+        LocalDate bloqueadoAte,
+        boolean temAcesso
 ) {
     public static ClienteResponse from(Cliente c) {
         return new ClienteResponse(c.getId(), c.getNome(), c.getEmail(),
-                c.getDataCadastro(), c.getBloqueadoAte());
+                c.getDataCadastro(), c.getBloqueadoAte(), c.getSenhaHash() != null);
     }
 }

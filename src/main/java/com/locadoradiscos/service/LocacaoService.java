@@ -11,6 +11,7 @@ import com.locadoradiscos.exception.RegraNegocioException;
 import com.locadoradiscos.repository.ClienteRepository;
 import com.locadoradiscos.repository.DiscoRepository;
 import com.locadoradiscos.repository.LocacaoRepository;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -52,12 +53,23 @@ public class LocacaoService {
 
     @Transactional
     public LocacaoResponse registrar(LocacaoRequest request) {
+        Cliente cliente = clienteRepository.findById(request.clienteId())
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Cliente", request.clienteId()));
+        return registrar(request, cliente);
+    }
+
+    @Transactional
+    public LocacaoResponse registrarParaCliente(LocacaoRequest request, String emailCliente) {
+        Cliente cliente = clienteRepository.findByEmailIgnoreCase(emailCliente)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Cliente", emailCliente));
+        return registrar(request, cliente);
+    }
+
+    private LocacaoResponse registrar(LocacaoRequest request, Cliente cliente) {
         atualizarAtrasos();
 
         Disco disco = discoRepository.findById(request.discoId())
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Disco", request.discoId()));
-        Cliente cliente = clienteRepository.findById(request.clienteId())
-                .orElseThrow(() -> new RecursoNaoEncontradoException("Cliente", request.clienteId()));
         LocalDate hoje = LocalDate.now();
 
         // RN4 (bloqueio): cliente penalizado não pode realizar novas locações
@@ -128,6 +140,16 @@ public class LocacaoService {
     }
 
     @Transactional
+    public LocacaoResponse buscarPorIdDoCliente(Long id, String emailCliente) {
+        atualizarAtrasos();
+        Locacao locacao = buscarEntidade(id);
+        if (!locacao.getCliente().getEmail().equalsIgnoreCase(emailCliente)) {
+            throw new AccessDeniedException("Você não tem acesso a esta locação");
+        }
+        return LocacaoResponse.from(locacao);
+    }
+
+    @Transactional
     public List<LocacaoResponse> listarPorDisco(Long discoId) {
         if (!discoRepository.existsById(discoId)) {
             throw new RecursoNaoEncontradoException("Disco", discoId);
@@ -143,6 +165,15 @@ public class LocacaoService {
         }
         atualizarAtrasos();
         return locacaoRepository.findByClienteId(clienteId).stream().map(LocacaoResponse::from).toList();
+    }
+
+    @Transactional
+    public List<LocacaoResponse> listarDoCliente(String emailCliente) {
+        Cliente cliente = clienteRepository.findByEmailIgnoreCase(emailCliente)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Cliente", emailCliente));
+        atualizarAtrasos();
+        return locacaoRepository.findByClienteId(cliente.getId()).stream()
+                .map(LocacaoResponse::from).toList();
     }
 
     /** Locações em andamento com prazo vencido passam a ATRASADO. */

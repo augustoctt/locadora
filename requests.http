@@ -1,4 +1,7 @@
 @host = http://localhost:8080
+# Rotas administrativas exigem sessão de administrador.
+# Para login e requisições que alteram dados, mantenha o cookie de sessão e envie
+# o X-XSRF-TOKEN retornado por GET /auth/csrf. Consulte o README para o fluxo.
 
 ### ---------- DISCOS ----------
 POST {{host}}/discos

@@ -11,10 +11,12 @@ public record DiscoResponse(
         Integer anoLancamento,
         String codigoCatalogo,
         BigDecimal valorDiaria,
-        String capaUrl
+        String capaUrl,
+        boolean disponivel
 ) {
-    public static DiscoResponse from(Disco d) {
+    public static DiscoResponse from(Disco d, boolean disponivel) {
         return new DiscoResponse(d.getId(), d.getTitulo(), d.getArtista(), d.getGenero(),
-                d.getAnoLancamento(), d.getCodigoCatalogo(), d.getValorDiaria(), d.getCapaUrl());
+                d.getAnoLancamento(), d.getCodigoCatalogo(), d.getValorDiaria(), d.getCapaUrl(),
+                disponivel);
     }
 }
