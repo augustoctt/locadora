@@ -111,3 +111,4 @@ com.locadoradiscos
 ├── exception    (exceções + GlobalExceptionHandler @RestControllerAdvice)
 └── config       (DataLoader — carga inicial opcional)
 ```
+# locadora
