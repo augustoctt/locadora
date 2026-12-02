@@ -1,3 +1,13 @@
 {
-    "java.compile.nullAnalysis.mode": "automatic"
+  "python.testing.unittestEnabled": true,
+  "python.testing.unittestArgs": [
+    "-m",
+    "unittest",
+    "discover",
+    "-s",
+    "desktop/tests",
+    "-t",
+    ".",
+    "-v"
+  ]
 }

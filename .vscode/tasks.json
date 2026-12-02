@@ -2,13 +2,34 @@
 	"version": "2.0.0",
 	"tasks": [
 		{
-			"label": "Run Locadora Discos",
+			"label": "Run Groove Desktop",
 			"type": "shell",
-			"command": "mvn",
+			"command": "python",
 			"args": [
-				"spring-boot:run"
+				"-m",
+				"desktop.main"
 			],
 			"isBackground": true,
+			"problemMatcher": []
+		},
+		{
+			"label": "Test Groove Desktop",
+			"type": "shell",
+			"command": "python",
+			"args": [
+				"-m",
+				"unittest",
+				"discover",
+				"-s",
+				"desktop/tests",
+				"-t",
+				".",
+				"-v"
+			],
+			"group": {
+				"kind": "test",
+				"isDefault": true
+			},
 			"problemMatcher": []
 		}
 	]
